@@ -1,0 +1,1115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gacha Drop Rate Simulator — v2</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root {
+    --bg-0: #0b0f1f;
+    --bg-1: #141a33;
+    --bg-2: #1d2547;
+    --bd:   #2a335c;
+    --bd-soft: #2a335c66;
+    --fg:   #e8ecff;
+    --fg-muted: #9aa0b4;
+    --accent: #36e0ff;
+    --accent-glow: #36e0ff66;
+    --ok:   #4ade80;
+    --bad:  #f87171;
+
+    --r-ssr: #ffb938;
+    --r-sr:  #b072ff;
+    --r-r:   #4ea8ff;
+    --r-n:   #9aa0b4;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: radial-gradient(ellipse at top, #18204a 0%, var(--bg-0) 70%) fixed;
+    color: var(--fg);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    min-height: 100vh;
+  }
+
+  header {
+    padding: 24px 20px 18px;
+    text-align: center;
+    border-bottom: 1px solid var(--bd);
+  }
+  header h1 {
+    margin: 0 0 4px;
+    font-size: 26px; letter-spacing: 0.5px;
+    font-weight: 800;
+    background: linear-gradient(90deg, var(--r-ssr), var(--accent));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  header .sub { color: var(--fg-muted); font-size: 12px; }
+
+  main {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 22px 20px 80px;
+  }
+
+  /* Top-level zones — one continuous card per zone, subsections inside. */
+  .zone {
+    background: var(--bg-1);
+    border: 1px solid var(--bd);
+    border-radius: 14px;
+    padding: 22px 24px;
+  }
+  .zone > h2 {
+    margin: 0 0 4px;
+    font-size: 11px;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .zone > .zone-sub {
+    color: var(--fg-muted);
+    font-size: 12px;
+    margin-bottom: 14px;
+  }
+
+  .subsection { padding: 14px 0; }
+  .subsection + .subsection { border-top: 1px dashed var(--bd); }
+  .subsection h3 {
+    margin: 0 0 10px;
+    font-size: 13px;
+    letter-spacing: 0.4px;
+    color: var(--fg);
+    font-weight: 600;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .subsection h3 .hint { color: var(--fg-muted); font-weight: 400; font-size: 11px; }
+
+  label { font-size: 12px; color: var(--fg-muted); }
+  input[type=number], input[type=text], select {
+    background: var(--bg-0);
+    color: var(--fg);
+    border: 1px solid var(--bd);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font: inherit;
+    width: 100%;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+
+  button {
+    background: var(--bg-2);
+    color: var(--fg);
+    border: 1px solid var(--bd);
+    border-radius: 6px;
+    padding: 8px 14px;
+    cursor: pointer;
+    font: inherit;
+    transition: transform .05s, background .15s, border-color .15s;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); background: #232c54; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary {
+    background: linear-gradient(135deg, var(--accent), #6b3eff);
+    border: none; color: #0b0f1f; font-weight: 700;
+  }
+  button.big { padding: 12px 22px; font-size: 15px; }
+  button.danger { border-color: #5a2a2a; }
+  button.small { padding: 3px 8px; font-size: 12px; }
+
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .rate-input { display: flex; flex-direction: column; gap: 3px; padding: 8px; border-radius: 6px; border: 1px solid var(--bd); background: var(--bg-0); }
+  .rate-input.ssr { border-left: 3px solid var(--r-ssr); }
+  .rate-input.sr  { border-left: 3px solid var(--r-sr); }
+  .rate-input.r   { border-left: 3px solid var(--r-r); }
+  .rate-input.n   { border-left: 3px solid var(--r-n); }
+
+  .sum-pill { font-weight: 700; padding: 4px 10px; border-radius: 99px; background: var(--bg-2); }
+  .sum-pill.ok  { color: var(--ok); }
+  .sum-pill.bad { color: var(--bad); }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 99px;
+    background: var(--bg-2); border: 1px solid var(--bd);
+    font-size: 12px;
+  }
+  .chip.r-SSR { border-color: var(--r-ssr); color: var(--r-ssr); }
+  .chip.r-SR  { border-color: var(--r-sr);  color: var(--r-sr); }
+  .chip.r-R   { border-color: var(--r-r);   color: var(--r-r); }
+  .chip.r-N   { border-color: var(--r-n);   color: var(--r-n); }
+
+  .pool-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 200px; overflow-y: auto; padding: 8px; border-radius: 6px; background: var(--bg-0); border: 1px solid var(--bd); min-height: 44px; }
+  .pool-empty { color: var(--fg-muted); font-style: italic; padding: 4px; }
+
+  /* Pull zone — focal */
+  .pull-buttons { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .last-pull {
+    margin-top: 18px;
+    border: 2px solid var(--bd);
+    border-radius: 14px;
+    padding: 28px 18px;
+    text-align: center;
+    background: var(--bg-0);
+    min-height: 140px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    transition: box-shadow .25s, border-color .25s;
+  }
+  .last-pull .rarity-tag { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; }
+  .last-pull .item-name { font-size: 30px; font-weight: 800; letter-spacing: 0.5px; }
+  .last-pull.r-SSR { border-color: var(--r-ssr); box-shadow: 0 0 28px var(--r-ssr), inset 0 0 36px #ffb93822; }
+  .last-pull.r-SSR .item-name { color: var(--r-ssr); text-shadow: 0 0 14px var(--r-ssr); }
+  .last-pull.r-SR  { border-color: var(--r-sr);  box-shadow: 0 0 14px #b072ff66; }
+  .last-pull.r-SR  .item-name { color: var(--r-sr); }
+  .last-pull.r-R   { border-color: var(--r-r); }
+  .last-pull.r-R   .item-name { color: var(--r-r); }
+  .last-pull.r-N   .item-name { color: var(--r-n); }
+
+  .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .summary-cell { background: var(--bg-0); border: 1px solid var(--bd); border-radius: 8px; padding: 10px; text-align: center; }
+  .summary-cell .count { font-size: 22px; font-weight: 700; }
+  .summary-cell .pct   { font-size: 11px; color: var(--fg-muted); }
+  .summary-cell.r-SSR { border-top: 3px solid var(--r-ssr); }
+  .summary-cell.r-SR  { border-top: 3px solid var(--r-sr); }
+  .summary-cell.r-R   { border-top: 3px solid var(--r-r); }
+  .summary-cell.r-N   { border-top: 3px solid var(--r-n); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--bd); }
+  th { color: var(--fg-muted); font-weight: 600; }
+  .history-wrap { max-height: 240px; overflow-y: auto; border: 1px solid var(--bd); border-radius: 8px; background: var(--bg-0); }
+  .badge-free { display: inline-block; padding: 1px 6px; border-radius: 99px; background: #1f3a55; color: var(--accent); font-size: 10px; }
+
+  .validation-err { background: #3a1818; border: 1px solid #6b2a2a; color: #ffb4b4; padding: 8px 12px; border-radius: 6px; font-size: 12px; }
+  .help { color: var(--fg-muted); font-size: 11px; }
+
+  .pity-counter { display: flex; gap: 10px; }
+  .pity-counter .box { background: var(--bg-0); border: 1px solid var(--bd); border-radius: 6px; padding: 8px 10px; flex: 1; text-align: center; }
+  .pity-counter .box b { font-size: 16px; }
+
+  .insight-list { display: flex; flex-direction: column; gap: 4px; font-size: 12px; margin-top: 12px; }
+  .insight-list span.k { color: var(--fg-muted); }
+
+  #chart-svg { width: 100%; height: 160px; background: var(--bg-0); border: 1px solid var(--bd); border-radius: 8px; margin-top: 10px; }
+
+  /* Player POV display */
+  .money-preview {
+    background: var(--bg-0); border: 1px dashed var(--bd);
+    border-radius: 8px; padding: 10px 14px;
+    font-size: 13px; color: var(--fg);
+    text-align: center;
+    margin: 12px 0;
+  }
+  .money-preview .arrow { color: var(--accent); margin: 0 6px; }
+  .money-preview .pulls { color: var(--r-ssr); font-weight: 700; }
+  .money-preview.bad { border-color: #6b2a2a; color: #ffb4b4; }
+
+  .pov-result {
+    margin-top: 14px;
+    padding: 22px;
+    background: var(--bg-0); border: 1px solid var(--bd); border-radius: 12px;
+    text-align: center;
+  }
+  .pov-result .big {
+    font-size: 44px; font-weight: 800;
+    color: var(--accent);
+    text-shadow: 0 0 18px var(--accent-glow);
+    line-height: 1.1;
+  }
+  .pov-result .lbl { color: var(--fg-muted); font-size: 12px; margin-top: 6px; }
+
+  /* test harness */
+  #test-panel { padding: 24px 32px; max-width: 900px; margin: 0 auto; }
+  #test-panel pre { background: var(--bg-1); border: 1px solid var(--bd); border-radius: 8px; padding: 16px; overflow-x: auto; font-size: 13px; }
+  #test-panel .pass { color: var(--ok); }
+  #test-panel .fail { color: var(--bad); }
+  #test-panel h1 { font-size: 20px; padding: 8px 14px; border-radius: 8px; display: inline-block; }
+  #test-panel h1.all-pass { background: #1a3a24; color: var(--ok); }
+  #test-panel h1.any-fail { background: #3a1818; color: var(--bad); }
+</style>
+</head>
+<body>
+
+<!-- ========== TEST HARNESS ========== -->
+<div id="test-panel" style="display:none">
+  <h1 id="test-header">Running tests…</h1>
+  <pre id="test-out"></pre>
+</div>
+
+<!-- ========== APP ========== -->
+<div id="app">
+
+<header>
+  <h1>Gacha Drop Rate Simulator</h1>
+  <div class="sub">v2 · single file · math-tested · append <code>?test=1</code> to the URL for tests</div>
+</header>
+
+<main>
+
+  <!-- =========================================== -->
+  <!-- ZONE 1: BANNER SETUP                        -->
+  <!-- =========================================== -->
+  <section class="zone">
+    <h2>Banner Setup</h2>
+    <div class="zone-sub">Configure your gacha banner: drop rates, item pool, pity, and free-roll rules.</div>
+
+    <!-- Drop Rates -->
+    <div class="subsection">
+      <h3>Drop Rates <span class="hint">must sum to 100%</span></h3>
+      <div class="grid-4">
+        <div class="rate-input ssr"><label>SSR</label><input id="rate-SSR" type="number" step="0.1" min="0"></div>
+        <div class="rate-input sr"><label>SR</label><input id="rate-SR" type="number" step="0.1" min="0"></div>
+        <div class="rate-input r"><label>R</label><input id="rate-R" type="number" step="0.1" min="0"></div>
+        <div class="rate-input n"><label>N</label><input id="rate-N" type="number" step="0.1" min="0"></div>
+      </div>
+      <div class="row" style="margin-top:8px"><span>Total:</span><span id="rate-sum" class="sum-pill">0%</span></div>
+    </div>
+
+    <!-- Item Pool -->
+    <div class="subsection">
+      <h3>Item Pool</h3>
+      <div class="row">
+        <input id="item-name" type="text" placeholder="Item name" style="flex:2">
+        <select id="item-rarity" style="flex:1; max-width:120px">
+          <option>SSR</option><option>SR</option><option>R</option><option>N</option>
+        </select>
+        <button id="item-add" class="primary">+ Add</button>
+      </div>
+      <div id="pool-list" class="pool-list" style="margin-top:10px"></div>
+    </div>
+
+    <!-- Pity -->
+    <div class="subsection">
+      <h3>Pity <span class="hint">Hoyoverse-style</span></h3>
+      <div class="row">
+        <label><input id="pity-enabled" type="checkbox"> Enable pity</label>
+      </div>
+      <div class="grid-4" style="margin-top:8px">
+        <div class="rate-input"><label>Hard N</label><input id="pity-hardN" type="number" min="2"></div>
+        <div class="rate-input"><label>Soft S</label><input id="pity-softS" type="number" min="1"></div>
+        <div class="rate-input"><label>SR every</label><input id="pity-srEvery" type="number" min="2"></div>
+        <div class="rate-input"><label>&nbsp;</label><span class="help">soft &lt; hard</span></div>
+      </div>
+      <div class="pity-counter" style="margin-top:10px">
+        <div class="box"><div class="help">SSR counter</div><b id="pity-ssrCounter">0</b></div>
+        <div class="box"><div class="help">SR counter</div><b id="pity-srCounter">0</b></div>
+      </div>
+    </div>
+
+    <!-- Free Roll -->
+    <div class="subsection">
+      <h3>Free Roll <span class="hint">every X paid pulls grants Y free pulls</span></h3>
+      <div class="row">
+        <label><input id="fr-enabled" type="checkbox"> Enable</label>
+      </div>
+      <div class="grid-2" style="margin-top:8px">
+        <div class="rate-input"><label>Every X paid</label><input id="fr-x" type="number" min="1"></div>
+        <div class="rate-input"><label>Grants Y free</label><input id="fr-y" type="number" min="1"></div>
+      </div>
+      <div class="pity-counter" style="margin-top:10px">
+        <div class="box"><div class="help">Paid counter</div><b id="fr-paidCounter">0</b></div>
+        <div class="box"><div class="help">Free bank</div><b id="fr-freeBank">0</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================== -->
+  <!-- ZONE 2: PULL                                -->
+  <!-- =========================================== -->
+  <section class="zone">
+    <h2>Pull</h2>
+    <div class="zone-sub">Each pull rolls a rarity then picks an item from that rarity uniformly.</div>
+
+    <div id="validation-msg" style="margin-bottom:12px"></div>
+    <div class="pull-buttons">
+      <button id="pull-paid" class="primary big">Pull</button>
+      <button id="pull-10" class="big">Pull × 10</button>
+      <button id="pull-free" class="big">Free pull (<span id="free-bank">0</span>)</button>
+    </div>
+    <div id="last-pull" class="last-pull">
+      <div class="rarity-tag">no pull yet</div>
+      <div class="item-name">—</div>
+    </div>
+  </section>
+
+  <!-- =========================================== -->
+  <!-- ZONE 3: SESSION RESULTS                     -->
+  <!-- =========================================== -->
+  <section class="zone">
+    <h2>Session Results</h2>
+    <div class="zone-sub">Live summary and history for this session (resets on page reload).</div>
+
+    <div class="subsection">
+      <h3>Summary <span class="hint">total pulls: <span id="summary-total">0</span></span></h3>
+      <div class="summary-grid" id="summary-grid"></div>
+    </div>
+
+    <div class="subsection">
+      <h3>Rarity Distribution</h3>
+      <svg id="chart-svg" viewBox="0 0 400 160" preserveAspectRatio="none"></svg>
+      <div class="insight-list" id="insight-list"></div>
+    </div>
+
+    <div class="subsection">
+      <h3>Pull History</h3>
+      <div class="history-wrap">
+        <table>
+          <thead><tr><th style="width:50px">#</th><th>Rarity</th><th>Item</th><th style="width:70px">Type</th></tr></thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================== -->
+  <!-- ZONE 4: PLAYER POV — money-based            -->
+  <!-- =========================================== -->
+  <section class="zone">
+    <h2>Player POV — If I top up $X</h2>
+    <div class="zone-sub">Monte Carlo: simulate spending real money. What's your probability of pulling an SSR?</div>
+
+    <div class="grid-2">
+      <div class="rate-input"><label>Top up (USD)</label><input id="m-usd" type="number" min="0" step="1"></div>
+      <div class="rate-input"><label>$1 buys (gems)</label><input id="m-rate" type="number" min="1" step="1"></div>
+      <div class="rate-input"><label>1 pull costs (gems)</label><input id="m-cost" type="number" min="1" step="1"></div>
+      <div class="rate-input"><label>Trials</label><input id="m-trials" type="number" min="100" step="100"></div>
+    </div>
+
+    <div id="money-preview" class="money-preview"></div>
+
+    <div style="text-align:center">
+      <button id="mc-run" class="primary big">Simulate</button>
+    </div>
+
+    <div class="pov-result">
+      <div class="big" id="monte-result">—</div>
+      <div class="lbl" id="monte-detail">P(≥1 SSR for $X spent)</div>
+    </div>
+  </section>
+
+  <!-- =========================================== -->
+  <!-- ZONE 5: EXPORT                              -->
+  <!-- =========================================== -->
+  <section class="zone">
+    <h2>Export</h2>
+    <div class="zone-sub">Download your session for analysis in Excel or any spreadsheet tool.</div>
+    <div class="row">
+      <button id="export-history">⬇ Pull history (CSV)</button>
+      <button id="export-mc">⬇ Player POV summary (CSV)</button>
+    </div>
+  </section>
+
+</main>
+</div>
+
+<script>
+"use strict";
+
+// ============================================================
+// STATE — single source of truth
+// ============================================================
+const RARITIES = ["SSR", "SR", "R", "N"];
+
+function freshState() {
+  return {
+    rates: { SSR: 1, SR: 9, R: 30, N: 60 },
+    pool: [
+      { id: 1, name: "Aurora Blade",    rarity: "SSR" },
+      { id: 2, name: "Phoenix Bow",     rarity: "SSR" },
+      { id: 3, name: "Twin Lance",      rarity: "SR"  },
+      { id: 4, name: "Mage Robe",       rarity: "SR"  },
+      { id: 5, name: "Steel Sword",     rarity: "R"   },
+      { id: 6, name: "Iron Shield",     rarity: "R"   },
+      { id: 7, name: "Health Potion",   rarity: "N"   },
+      { id: 8, name: "Wooden Stick",    rarity: "N"   },
+    ],
+    history: [],
+    summary: { SSR: 0, SR: 0, R: 0, N: 0 },
+    pity: {
+      enabled: true,
+      hardN: 90, softS: 74, srEvery: 10,
+      ssrCounter: 0, srCounter: 0,
+    },
+    freeRoll: {
+      enabled: false,
+      x: 10, y: 1,
+      paidCounter: 0,
+      freeBank: 0,
+    },
+    // Player POV — money-based Monte Carlo
+    money: {
+      topUpUSD: 50,
+      usdToGem: 160,    // $1 = 160 premium gems (Genshin-ish)
+      gemPerPull: 160,  // 1 pull costs 160 gems
+      trials: 10000,
+    },
+    lastMonte: null, // {usd, gems, n, trials, prob}
+    nextItemId: 9,
+  };
+}
+let state = freshState();
+
+// ============================================================
+// CORE LOGIC (pure where possible)
+// ============================================================
+
+// Linear soft-pity ramp. ssrCounter = pulls since last SSR (0 = fresh after SSR).
+// Current pull index = ssrCounter + 1.
+function effectiveSSRRate(baseRate, ssrCounter, softS, hardN) {
+  const currentPull = ssrCounter + 1;
+  if (currentPull >= hardN) return 1.0;
+  if (currentPull <= softS) return baseRate;
+  const progress = (currentPull - softS) / (hardN - softS);
+  return baseRate + progress * (1 - baseRate);
+}
+
+function rngWeighted(weights) {
+  const keys = Object.keys(weights);
+  const total = keys.reduce((s, k) => s + weights[k], 0);
+  let r = Math.random() * total;
+  for (const k of keys) {
+    r -= weights[k];
+    if (r <= 0) return k;
+  }
+  return keys[keys.length - 1];
+}
+
+function sumRates(rates) {
+  return rates.SSR + rates.SR + rates.R + rates.N;
+}
+
+// $X → premium gems → pulls. Floors. Returns 0 for non-positive inputs.
+function usdToPulls(usd, usdToGem, gemPerPull) {
+  if (usd <= 0 || usdToGem <= 0 || gemPerPull <= 0) return 0;
+  return Math.floor((usd * usdToGem) / gemPerPull);
+}
+
+function validate(s = state) {
+  const sum = sumRates(s.rates);
+  if (Math.abs(sum - 100) > 1e-6) return { ok: false, reason: `Rates must sum to 100 (currently ${sum.toFixed(1)}).` };
+  for (const r of RARITIES) {
+    if (s.rates[r] < 0 || Number.isNaN(s.rates[r])) return { ok: false, reason: `Rate for ${r} must be ≥ 0.` };
+  }
+  if (s.pool.length === 0) return { ok: false, reason: "Item pool is empty — add at least one item." };
+  for (const r of RARITIES) {
+    if (s.rates[r] > 0 && !s.pool.some(i => i.rarity === r)) {
+      return { ok: false, reason: `Rate ${r} > 0 but no ${r} items in pool.` };
+    }
+  }
+  if (s.pity.enabled) {
+    if (s.pity.softS >= s.pity.hardN) return { ok: false, reason: "Soft pity threshold must be less than hard pity." };
+    if (!s.pool.some(i => i.rarity === "SSR")) return { ok: false, reason: "Pity enabled but no SSR items in pool." };
+    if (!s.pool.some(i => i.rarity === "SR"))  return { ok: false, reason: "Pity enabled but no SR items in pool (needed for SR pity)." };
+  }
+  return { ok: true };
+}
+
+function drawRarity(s) {
+  const baseSSR = s.rates.SSR / 100;
+  let pSSR = baseSSR;
+  if (s.pity.enabled) {
+    pSSR = effectiveSSRRate(baseSSR, s.pity.ssrCounter, s.pity.softS, s.pity.hardN);
+  }
+  const otherTotal = (s.rates.SR + s.rates.R + s.rates.N) / 100;
+  let weights;
+  if (otherTotal > 0) {
+    const scale = (1 - pSSR) / otherTotal;
+    weights = {
+      SSR: pSSR,
+      SR:  (s.rates.SR / 100) * scale,
+      R:   (s.rates.R  / 100) * scale,
+      N:   (s.rates.N  / 100) * scale,
+    };
+  } else {
+    weights = { SSR: 1, SR: 0, R: 0, N: 0 };
+  }
+  let rarity = rngWeighted(weights);
+  if (s.pity.enabled && s.pity.srCounter + 1 >= s.pity.srEvery && (rarity === "R" || rarity === "N")) {
+    rarity = "SR";
+  }
+  return rarity;
+}
+
+function applyPityUpdate(s, rarity) {
+  if (rarity === "SSR") {
+    s.pity.ssrCounter = 0;
+    s.pity.srCounter = 0;
+  } else if (rarity === "SR") {
+    s.pity.ssrCounter++;
+    s.pity.srCounter = 0;
+  } else {
+    s.pity.ssrCounter++;
+    s.pity.srCounter++;
+  }
+}
+
+function pull({ paid }) {
+  if (!paid) {
+    if (state.freeRoll.freeBank <= 0) return null;
+    state.freeRoll.freeBank--;
+  }
+  const rarity = drawRarity(state);
+  const items = state.pool.filter(i => i.rarity === rarity);
+  const item = items[Math.floor(Math.random() * items.length)];
+  applyPityUpdate(state, rarity);
+
+  if (paid && state.freeRoll.enabled) {
+    state.freeRoll.paidCounter++;
+    if (state.freeRoll.paidCounter >= state.freeRoll.x) {
+      state.freeRoll.freeBank += state.freeRoll.y;
+      state.freeRoll.paidCounter = 0;
+    }
+  } else if (paid && !state.freeRoll.enabled) {
+    state.freeRoll.paidCounter++;
+  }
+
+  state.summary[rarity]++;
+  state.history.push({
+    idx: state.history.length + 1,
+    rarity,
+    item: item.name,
+    paid,
+  });
+  return { rarity, item };
+}
+
+// Monte Carlo: P(>=1 SSR in N pulls), respecting current rates + pity.
+// Each trial starts with a fresh pity counter.
+function monteCarlo(N, trials) {
+  let withSSR = 0;
+  const baseSSR = state.rates.SSR / 100;
+  const pityOn = state.pity.enabled;
+  const { hardN, softS } = state.pity;
+  for (let t = 0; t < trials; t++) {
+    let ssrCounter = 0;
+    let gotSSR = false;
+    for (let i = 0; i < N; i++) {
+      const p = pityOn ? effectiveSSRRate(baseSSR, ssrCounter, softS, hardN) : baseSSR;
+      if (Math.random() < p) { gotSSR = true; break; }
+      ssrCounter++;
+    }
+    if (gotSSR) withSSR++;
+  }
+  return withSSR / trials;
+}
+
+function exportCSV(rows, filename) {
+  if (rows.length === 0) return;
+  const headers = Object.keys(rows[0]);
+  const escape = v => {
+    const s = String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csv = [headers.join(","), ...rows.map(r => headers.map(h => escape(r[h])).join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function el(id) { return document.getElementById(id); }
+
+function render() {
+  // Rates
+  for (const r of RARITIES) el("rate-" + r).value = state.rates[r];
+  const sum = sumRates(state.rates);
+  const sumEl = el("rate-sum");
+  sumEl.textContent = sum.toFixed(1) + "%";
+  sumEl.className = "sum-pill " + (Math.abs(sum - 100) < 1e-6 ? "ok" : "bad");
+
+  // Pool
+  const poolEl = el("pool-list");
+  if (state.pool.length === 0) {
+    poolEl.innerHTML = '<div class="pool-empty">No items in pool. Add some above.</div>';
+  } else {
+    poolEl.innerHTML = "";
+    for (const r of RARITIES) {
+      const items = state.pool.filter(i => i.rarity === r);
+      for (const it of items) {
+        const chip = document.createElement("span");
+        chip.className = "chip r-" + r;
+        chip.innerHTML = `<span>${escapeHtml(it.name)}</span><button class="small danger" data-rm="${it.id}">×</button>`;
+        poolEl.appendChild(chip);
+      }
+    }
+  }
+
+  // Pity
+  el("pity-enabled").checked = state.pity.enabled;
+  el("pity-hardN").value = state.pity.hardN;
+  el("pity-softS").value = state.pity.softS;
+  el("pity-srEvery").value = state.pity.srEvery;
+  el("pity-ssrCounter").textContent = state.pity.ssrCounter;
+  el("pity-srCounter").textContent  = state.pity.srCounter;
+
+  // Free roll
+  el("fr-enabled").checked = state.freeRoll.enabled;
+  el("fr-x").value = state.freeRoll.x;
+  el("fr-y").value = state.freeRoll.y;
+  el("fr-paidCounter").textContent = state.freeRoll.paidCounter;
+  el("fr-freeBank").textContent    = state.freeRoll.freeBank;
+  el("free-bank").textContent      = state.freeRoll.freeBank;
+
+  // Money inputs
+  el("m-usd").value    = state.money.topUpUSD;
+  el("m-rate").value   = state.money.usdToGem;
+  el("m-cost").value   = state.money.gemPerPull;
+  el("m-trials").value = state.money.trials;
+
+  // Money preview
+  const m = state.money;
+  const gems = Math.floor(m.topUpUSD * m.usdToGem);
+  const pulls = usdToPulls(m.topUpUSD, m.usdToGem, m.gemPerPull);
+  const previewEl = el("money-preview");
+  if (pulls < 1) {
+    previewEl.className = "money-preview bad";
+    previewEl.innerHTML = `Top-up too small for a single pull (need at least ${m.gemPerPull} gems).`;
+    el("mc-run").disabled = true;
+  } else {
+    previewEl.className = "money-preview";
+    previewEl.innerHTML = `$${m.topUpUSD.toLocaleString()} <span class="arrow">→</span> ${gems.toLocaleString()} gems <span class="arrow">→</span> <span class="pulls">${pulls.toLocaleString()} pulls</span>`;
+    el("mc-run").disabled = false;
+  }
+
+  // Validation gate
+  const v = validate();
+  const msgEl = el("validation-msg");
+  if (v.ok) {
+    msgEl.innerHTML = "";
+  } else {
+    msgEl.innerHTML = `<div class="validation-err">⚠ ${escapeHtml(v.reason)}</div>`;
+  }
+  el("pull-paid").disabled = !v.ok;
+  el("pull-10").disabled   = !v.ok;
+  el("pull-free").disabled = !v.ok || state.freeRoll.freeBank <= 0;
+
+  // Last pull
+  const lp = el("last-pull");
+  const last = state.history[state.history.length - 1];
+  if (last) {
+    lp.className = "last-pull r-" + last.rarity;
+    lp.innerHTML = `<div class="rarity-tag">${last.rarity}</div><div class="item-name">${escapeHtml(last.item)}</div><div class="help">pull #${last.idx}${last.paid ? "" : " · free"}</div>`;
+  } else {
+    lp.className = "last-pull";
+    lp.innerHTML = `<div class="rarity-tag">no pull yet</div><div class="item-name">—</div>`;
+  }
+
+  // Summary
+  const total = state.history.length;
+  const sg = el("summary-grid");
+  sg.innerHTML = RARITIES.map(r => {
+    const c = state.summary[r];
+    const pct = total > 0 ? (c / total * 100).toFixed(1) : "0.0";
+    return `<div class="summary-cell r-${r}"><div class="rarity-tag">${r}</div><div class="count">${c}</div><div class="pct">${pct}%</div></div>`;
+  }).join("");
+  el("summary-total").textContent = total;
+
+  renderChart();
+  el("insight-list").innerHTML = renderInsights();
+
+  // History
+  const body = el("history-body");
+  const slice = state.history.slice(-200).reverse();
+  body.innerHTML = slice.map(h =>
+    `<tr><td>${h.idx}</td><td><span class="chip r-${h.rarity}">${h.rarity}</span></td><td>${escapeHtml(h.item)}</td><td>${h.paid ? "paid" : '<span class="badge-free">FREE</span>'}</td></tr>`
+  ).join("");
+
+  // Monte Carlo result
+  const mr = el("monte-result");
+  const md = el("monte-detail");
+  if (state.lastMonte) {
+    const lm = state.lastMonte;
+    mr.textContent = (lm.prob * 100).toFixed(2) + "%";
+    md.textContent = `P(≥1 SSR for $${lm.usd.toLocaleString()} → ${lm.n.toLocaleString()} pulls) · ${lm.trials.toLocaleString()} trials${state.pity.enabled ? " · pity ON" : ""}`;
+  } else {
+    mr.textContent = "—";
+    md.textContent = `P(≥1 SSR for $${m.topUpUSD.toLocaleString()} spent)`;
+  }
+}
+
+function renderChart() {
+  const svg = el("chart-svg");
+  const total = state.history.length || 1;
+  const w = 400, h = 160, pad = 24;
+  const barW = (w - pad * 2) / RARITIES.length - 12;
+  const colorOf = { SSR: "#ffb938", SR: "#b072ff", R: "#4ea8ff", N: "#9aa0b4" };
+  const maxC = Math.max(1, ...RARITIES.map(r => state.summary[r]));
+  let inner = "";
+  RARITIES.forEach((r, i) => {
+    const c = state.summary[r];
+    const barH = (c / maxC) * (h - pad * 2);
+    const x = pad + i * ((w - pad * 2) / RARITIES.length) + 6;
+    const y = h - pad - barH;
+    inner += `<rect x="${x}" y="${y}" width="${barW}" height="${barH}" fill="${colorOf[r]}" opacity="0.85" rx="4"/>`;
+    inner += `<text x="${x + barW/2}" y="${h - 8}" text-anchor="middle" fill="#9aa0b4" font-size="11">${r}</text>`;
+    inner += `<text x="${x + barW/2}" y="${y - 4}" text-anchor="middle" fill="#e8ecff" font-size="11">${c}</text>`;
+  });
+  svg.innerHTML = inner;
+}
+
+function renderInsights() {
+  let max = 0, cur = 0;
+  for (const h of state.history) {
+    if (h.rarity === "SSR") { if (cur > max) max = cur; cur = 0; }
+    else cur++;
+  }
+  if (cur > max) max = cur;
+  const total = state.history.length;
+  const ssrCount = state.summary.SSR;
+  const empSSR = total > 0 ? (ssrCount / total * 100).toFixed(2) + "%" : "—";
+  return `
+    <div><span class="k">Longest dry streak between SSRs:</span> <b>${max}</b></div>
+    <div><span class="k">Current SSR pity counter:</span> <b>${state.pity.ssrCounter}</b> / ${state.pity.hardN}</div>
+    <div><span class="k">Empirical SSR rate so far:</span> <b>${empSSR}</b></div>
+  `;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+// ============================================================
+// EVENT WIRING
+// ============================================================
+function wire() {
+  for (const r of RARITIES) {
+    el("rate-" + r).addEventListener("input", e => {
+      const v = parseFloat(e.target.value);
+      state.rates[r] = Number.isFinite(v) ? Math.max(0, v) : 0;
+      render();
+    });
+  }
+
+  el("item-add").addEventListener("click", () => {
+    const name = el("item-name").value.trim();
+    if (!name) return;
+    const rarity = el("item-rarity").value;
+    state.pool.push({ id: state.nextItemId++, name, rarity });
+    el("item-name").value = "";
+    render();
+  });
+  el("item-name").addEventListener("keydown", e => { if (e.key === "Enter") el("item-add").click(); });
+
+  el("pool-list").addEventListener("click", e => {
+    const id = e.target.getAttribute("data-rm");
+    if (id) {
+      state.pool = state.pool.filter(i => i.id !== Number(id));
+      render();
+    }
+  });
+
+  el("pity-enabled").addEventListener("change", e => { state.pity.enabled = e.target.checked; render(); });
+  el("pity-hardN").addEventListener("input", e => { state.pity.hardN = Math.max(2, parseInt(e.target.value) || 2); render(); });
+  el("pity-softS").addEventListener("input", e => { state.pity.softS = Math.max(1, parseInt(e.target.value) || 1); render(); });
+  el("pity-srEvery").addEventListener("input", e => { state.pity.srEvery = Math.max(2, parseInt(e.target.value) || 2); render(); });
+
+  el("fr-enabled").addEventListener("change", e => { state.freeRoll.enabled = e.target.checked; render(); });
+  el("fr-x").addEventListener("input", e => { state.freeRoll.x = Math.max(1, parseInt(e.target.value) || 1); render(); });
+  el("fr-y").addEventListener("input", e => { state.freeRoll.y = Math.max(1, parseInt(e.target.value) || 1); render(); });
+
+  el("pull-paid").addEventListener("click", () => { pull({ paid: true }); render(); });
+  el("pull-10").addEventListener("click", () => {
+    for (let i = 0; i < 10; i++) {
+      if (!validate().ok) break;
+      pull({ paid: true });
+    }
+    render();
+  });
+  el("pull-free").addEventListener("click", () => {
+    if (state.freeRoll.freeBank > 0) { pull({ paid: false }); render(); }
+  });
+
+  // Money POV
+  el("m-usd").addEventListener("input",    e => { state.money.topUpUSD  = Math.max(0, parseFloat(e.target.value) || 0); render(); });
+  el("m-rate").addEventListener("input",   e => { state.money.usdToGem  = Math.max(1, parseInt(e.target.value) || 1); render(); });
+  el("m-cost").addEventListener("input",   e => { state.money.gemPerPull = Math.max(1, parseInt(e.target.value) || 1); render(); });
+  el("m-trials").addEventListener("input", e => { state.money.trials    = Math.max(100, parseInt(e.target.value) || 100); render(); });
+
+  el("mc-run").addEventListener("click", () => {
+    const m = state.money;
+    const n = usdToPulls(m.topUpUSD, m.usdToGem, m.gemPerPull);
+    if (n < 1) return;
+    const trials = m.trials;
+    el("monte-result").textContent = "…";
+    // setTimeout so the UI repaints "…" before the heavy loop.
+    setTimeout(() => {
+      const prob = monteCarlo(n, trials);
+      state.lastMonte = {
+        usd: m.topUpUSD,
+        gems: Math.floor(m.topUpUSD * m.usdToGem),
+        n, trials, prob,
+      };
+      render();
+    }, 30);
+  });
+
+  el("export-history").addEventListener("click", () => {
+    if (state.history.length === 0) { alert("No pulls to export yet."); return; }
+    exportCSV(state.history.map(h => ({
+      index: h.idx, rarity: h.rarity, item: h.item, paid: h.paid ? "paid" : "free"
+    })), "gacha-history.csv");
+  });
+  el("export-mc").addEventListener("click", () => {
+    if (!state.lastMonte) { alert("Run the Player POV simulation first."); return; }
+    const lm = state.lastMonte;
+    const m = state.money;
+    exportCSV([
+      { metric: "top_up_usd",        value: lm.usd },
+      { metric: "usd_to_gem",        value: m.usdToGem },
+      { metric: "gem_per_pull",      value: m.gemPerPull },
+      { metric: "derived_pulls",     value: lm.n },
+      { metric: "trials",            value: lm.trials },
+      { metric: "P_at_least_1_SSR",  value: lm.prob.toFixed(6) },
+      { metric: "base_SSR_rate",     value: (state.rates.SSR / 100).toFixed(6) },
+      { metric: "pity_enabled",      value: String(state.pity.enabled) },
+      { metric: "pity_hardN",        value: state.pity.hardN },
+      { metric: "pity_softS",        value: state.pity.softS },
+    ], "gacha-player-pov.csv");
+  });
+}
+
+// ============================================================
+// TEST HARNESS — gated by ?test=1
+// math-based assertions; tolerances calibrated to be ~4-sigma
+// ============================================================
+function runTests() {
+  const out = [];
+  let passes = 0, fails = 0;
+  function expect(name, cond, detail = "") {
+    if (cond) { passes++; out.push(`[PASS] ${name}`); }
+    else      { fails++;  out.push(`[FAIL] ${name}  ${detail}`); }
+  }
+  function fourSigma(N, p) { return 4 * Math.sqrt(N * p * (1 - p)); }
+  function withState(s, fn) {
+    const orig = state;
+    state = s;
+    try { return fn(); } finally { state = orig; }
+  }
+
+  // T1: weighted RNG matches configured rates (pity OFF)
+  {
+    const s = freshState();
+    s.pity.enabled = false;
+    s.rates = { SSR: 1, SR: 9, R: 30, N: 60 };
+    withState(s, () => {
+      const N = 100_000;
+      const counts = { SSR:0, SR:0, R:0, N:0 };
+      for (let i = 0; i < N; i++) counts[drawRarity(state)]++;
+      for (const r of RARITIES) {
+        const expected = N * (s.rates[r] / 100);
+        const tol = fourSigma(N, s.rates[r] / 100);
+        expect(`T1 rate distribution ${r}`,
+          Math.abs(counts[r] - expected) < tol,
+          `expected≈${expected.toFixed(0)} got=${counts[r]} tol=±${tol.toFixed(0)}`);
+      }
+    });
+  }
+
+  // T2: rate validation
+  {
+    expect("T2 sumRates 100", sumRates({SSR:1,SR:9,R:30,N:60}) === 100);
+    expect("T2 sumRates !=100 detected", Math.abs(sumRates({SSR:1,SR:9,R:30,N:59}) - 100) > 1e-6);
+    const s = freshState(); s.rates.N = 59;
+    expect("T2 validate rejects bad sum", withState(s, () => !validate().ok));
+    const s2 = freshState();
+    expect("T2 validate accepts good state", withState(s2, () => validate().ok));
+  }
+
+  // T3: item pool uniform within rarity
+  {
+    const s = freshState();
+    s.pity.enabled = false;
+    s.rates = { SSR: 100, SR: 0, R: 0, N: 0 };
+    s.pool = [1,2,3,4].map(i => ({ id: i, name: "SSR" + i, rarity: "SSR" }));
+    withState(s, () => {
+      const N = 40_000;
+      const counts = { "SSR1":0, "SSR2":0, "SSR3":0, "SSR4":0 };
+      for (let i = 0; i < N; i++) {
+        const items = state.pool.filter(it => it.rarity === "SSR");
+        counts[items[Math.floor(Math.random() * items.length)].name]++;
+      }
+      const expected = N / 4;
+      const tol = fourSigma(N, 0.25);
+      for (const k of Object.keys(counts)) {
+        expect(`T3 uniform item ${k}`,
+          Math.abs(counts[k] - expected) < tol,
+          `expected≈${expected} got=${counts[k]} tol=±${tol.toFixed(0)}`);
+      }
+    });
+  }
+
+  // T4: hard pity guarantees SSR by pull N
+  {
+    const s = freshState();
+    s.pity.enabled = true;
+    s.pity.hardN = 90;
+    s.pity.softS = 74;
+    s.rates = { SSR: 0.6, SR: 5.1, R: 94.3, N: 0 };
+    s.pool = [
+      { id:1, name:"S",  rarity:"SSR" },
+      { id:2, name:"R",  rarity:"SR"  },
+      { id:3, name:"X",  rarity:"R"   },
+    ];
+    withState(s, () => {
+      let maxPullToSSR = 0;
+      const trials = 500;
+      for (let t = 0; t < trials; t++) {
+        state.pity.ssrCounter = 0;
+        state.pity.srCounter = 0;
+        let pullsBeforeSSR = 0;
+        for (let i = 0; i < 200; i++) {
+          const r = drawRarity(state);
+          applyPityUpdate(state, r);
+          pullsBeforeSSR++;
+          if (r === "SSR") break;
+        }
+        if (pullsBeforeSSR > maxPullToSSR) maxPullToSSR = pullsBeforeSSR;
+      }
+      expect("T4 hard pity max pulls ≤ 90", maxPullToSSR <= 90,
+        `worst run took ${maxPullToSSR} pulls (should be ≤ 90)`);
+    });
+  }
+
+  // T5: soft pity ramp monotonic & reaches 1.0 at hardN
+  {
+    const base = 0.006, S = 74, N = 90;
+    let prev = -1, monotonic = true;
+    for (let pull = 1; pull <= N; pull++) {
+      const counter = pull - 1;
+      const rate = effectiveSSRRate(base, counter, S, N);
+      if (pull > S && rate < prev) { monotonic = false; break; }
+      prev = rate;
+    }
+    expect("T5 soft pity monotonic in (S, N]", monotonic);
+    const rateAtN = effectiveSSRRate(base, N - 1, S, N);
+    expect("T5 soft pity reaches 1.0 at hardN", Math.abs(rateAtN - 1.0) < 1e-9,
+      `got ${rateAtN}`);
+    const rateAtS = effectiveSSRRate(base, S - 1, S, N);
+    expect("T5 below S equals base", Math.abs(rateAtS - base) < 1e-9,
+      `got ${rateAtS}`);
+  }
+
+  // T6: SR pity (every 10) — max non-SR streak = srEvery - 1
+  {
+    const s = freshState();
+    s.pity.enabled = true;
+    s.pity.hardN = 100_000;
+    s.pity.softS = 99_999;
+    s.pity.srEvery = 10;
+    s.rates = { SSR: 0, SR: 0, R: 0, N: 100 };
+    s.pool = [
+      { id:1, name:"S",  rarity:"SSR" },
+      { id:2, name:"R",  rarity:"SR"  },
+      { id:3, name:"N",  rarity:"N"   },
+    ];
+    withState(s, () => {
+      state.pity.ssrCounter = 0;
+      state.pity.srCounter = 0;
+      let maxStreak = 0, cur = 0;
+      for (let i = 0; i < 500; i++) {
+        const r = drawRarity(state);
+        applyPityUpdate(state, r);
+        if (r === "SR" || r === "SSR") { if (cur > maxStreak) maxStreak = cur; cur = 0; }
+        else cur++;
+      }
+      expect("T6 SR pity caps non-SR streak at srEvery-1",
+        maxStreak === 9, `maxStreak=${maxStreak} (expected 9)`);
+    });
+  }
+
+  // T7: Monte Carlo matches closed form (pity OFF)
+  {
+    const s = freshState();
+    s.pity.enabled = false;
+    s.rates = { SSR: 1, SR: 9, R: 30, N: 60 };
+    withState(s, () => {
+      const N = 90, trials = 10_000, p = 0.01;
+      const closed = 1 - Math.pow(1 - p, N);
+      const empirical = monteCarlo(N, trials);
+      const tol = 4 * Math.sqrt(closed * (1 - closed) / trials);
+      expect("T7 Monte Carlo ≈ 1-(1-p)^N",
+        Math.abs(empirical - closed) < tol,
+        `closed=${closed.toFixed(4)} empirical=${empirical.toFixed(4)} tol=±${tol.toFixed(4)}`);
+    });
+  }
+
+  // T8: Free roll bookkeeping
+  {
+    const s = freshState();
+    s.pity.enabled = false;
+    s.rates = { SSR: 0, SR: 0, R: 0, N: 100 };
+    s.pool = [{ id:1, name:"item", rarity:"N" }];
+    s.freeRoll = { enabled: true, x: 10, y: 1, paidCounter: 0, freeBank: 0 };
+    withState(s, () => {
+      for (let i = 0; i < 10; i++) pull({ paid: true });
+      expect("T8 after 10 paid pulls freeBank=1", state.freeRoll.freeBank === 1,
+        `got ${state.freeRoll.freeBank}`);
+      expect("T8 after 10 paid pulls paidCounter=0", state.freeRoll.paidCounter === 0,
+        `got ${state.freeRoll.paidCounter}`);
+      pull({ paid: false });
+      expect("T8 after 1 free pull freeBank=0", state.freeRoll.freeBank === 0,
+        `got ${state.freeRoll.freeBank}`);
+      expect("T8 free pull does not tick paid counter", state.freeRoll.paidCounter === 0,
+        `got ${state.freeRoll.paidCounter}`);
+    });
+  }
+
+  // T9: usdToPulls — money → pulls conversion
+  {
+    expect("T9 $50 @ 160 gems/$1, 160 gems/pull = 50 pulls",
+      usdToPulls(50, 160, 160) === 50);
+    expect("T9 $1 @ 160 gems/$1, 160 gems/pull = 1 pull",
+      usdToPulls(1, 160, 160) === 1);
+    expect("T9 $0.5 not enough for a pull",
+      usdToPulls(0.5, 160, 160) === 0);
+    expect("T9 $0 = 0 pulls",
+      usdToPulls(0, 160, 160) === 0);
+    expect("T9 $99 @ 100 gems/$1, 160 gems/pull = 61 pulls (floor of 61.875)",
+      usdToPulls(99, 100, 160) === 61);
+    expect("T9 negative usd = 0",
+      usdToPulls(-10, 160, 160) === 0);
+  }
+
+  // ----- render results -----
+  const header = el("test-header");
+  if (fails === 0) {
+    header.textContent = `✓ All ${passes} tests passed`;
+    header.className = "all-pass";
+  } else {
+    header.textContent = `✗ ${fails} failed, ${passes} passed`;
+    header.className = "any-fail";
+  }
+  el("test-out").innerHTML = out.map(line =>
+    `<span class="${line.startsWith("[PASS]") ? "pass" : "fail"}">${escapeHtml(line)}</span>`
+  ).join("\n");
+}
+
+// ============================================================
+// BOOTSTRAP
+// ============================================================
+(function main() {
+  const isTest = /[?&]test=1\b/.test(location.search);
+  if (isTest) {
+    document.getElementById("app").style.display = "none";
+    document.getElementById("test-panel").style.display = "block";
+    setTimeout(runTests, 30);
+  } else {
+    wire();
+    render();
+  }
+})();
+</script>
+</body>
+</html>
